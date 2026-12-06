@@ -66,5 +66,4 @@ Dropout was the more effective remedy here. Weight decay mainly shrinks the weig
 - Test accuracy is reported at the final epoch, without selecting an epoch on the test set.
 - No augmentation or learning-rate schedule is used in Tasks 1–2 (intentionally, so that overfitting is visible).
 
-## Report
-The full report is in `report/`.
+
