@@ -1,7 +1,7 @@
 # CNN vs MLP and Overfitting on CIFAR-10
 
 Homework 3 – Machine Learning & Neural Networks for Neuroscience, Bar-Ilan University.
-Authors: **<name 1>**, **<name 2>**
+Authors: Mahima Chaudhary, Mariya Zastenskaya
 
 This repository studies how network architecture affects learning, performance, interpretability and generalization on CIFAR-10 (50,000 training / 10,000 test images, 32×32×3, 10 classes). All models are implemented in PyTorch.
 
