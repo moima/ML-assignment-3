@@ -1,4 +1,4 @@
-# CNN vs MLP and Overfitting on CIFAR-10
+# CIFAR-10
 
 Homework 3 – Machine Learning & Neural Networks for Neuroscience, Bar-Ilan University.
 Authors: Mahima Chaudhary, Mariya Zastenskaya
