@@ -1,5 +1,5 @@
 """Shared utilities: data, models, training loop. Used by task1 and task2."""
-import time, random
+import os, time, random
 import numpy as np
 import torch, torch.nn as nn, torch.nn.functional as F
 import torchvision
@@ -114,10 +114,12 @@ def weight_norm(model):
 
 
 def train_model(model, xtr, ytr, xva, yva, epochs=15, lr=1e-3, bs=128, wd=0.0,
-                augment=None, verbose=True, n_train_eval=10000):
+                augment=None, verbose=True, n_train_eval=10000, ckpt=None):
     """Adam (wd = coupled L2 penalty). Constant LR (no scheduler) so that overfitting
     is not hidden by LR decay. Train metrics are computed in eval mode on a fixed
-    subset of the training set (so dropout does not distort them)."""
+    subset of the training set (so dropout does not distort them).
+    ckpt: optional file path; the state is saved after every epoch and a run that was
+    interrupted resumes from it (added for the long CPU runs of Tasks 3-4)."""
     dev = xtr.device
     model.to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=wd)
@@ -126,7 +128,17 @@ def train_model(model, xtr, ytr, xva, yva, epochs=15, lr=1e-3, bs=128, wd=0.0,
     xs, ys = xtr[:n_train_eval], ytr[:n_train_eval]
     if dev.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    for ep in range(epochs):
+    start = 0
+    if ckpt is not None and os.path.exists(ckpt):
+        st = torch.load(ckpt, map_location=dev, weights_only=False)
+        model.load_state_dict(st["model"]); opt.load_state_dict(st["opt"])
+        hist, start = st["hist"], st["epoch"]
+        torch.set_rng_state(st["rng"])
+        if dev.type == "cuda" and st.get("cuda_rng") is not None:
+            torch.cuda.set_rng_state(st["cuda_rng"])
+        if verbose:
+            print(f"  resumed from {ckpt} after epoch {start}", flush=True)
+    for ep in range(start, epochs):
         if dev.type == "cuda":
             torch.cuda.synchronize()
         t0 = time.time()
@@ -151,6 +163,12 @@ def train_model(model, xtr, ytr, xva, yva, epochs=15, lr=1e-3, bs=128, wd=0.0,
         if verbose:
             print(f"  ep {ep+1:3d}/{epochs} | train {tl:.3f}/{ta:.3f} | "
                   f"val {vl:.3f}/{va:.3f} | {hist['epoch_time'][-1]:.1f}s", flush=True)
+        if ckpt is not None:
+            torch.save(dict(model=model.state_dict(), opt=opt.state_dict(), hist=hist,
+                            epoch=ep + 1, rng=torch.get_rng_state(),
+                            cuda_rng=torch.cuda.get_rng_state() if dev.type == "cuda" else None),
+                       ckpt + ".tmp")
+            os.replace(ckpt + ".tmp", ckpt)
     hist["peak_gpu_mb"] = (torch.cuda.max_memory_allocated() / 1e6
                            if dev.type == "cuda" else None)
     return hist

@@ -9,13 +9,16 @@ This repository studies how network architecture affects learning, performance, 
 
 | Path | Description |
 |---|---|
-| `common.py` | Shared code: data loading and normalization, `MLP` and `CNN` model classes, training and evaluation loops |
+| `common.py` | Shared code: data loading and normalization, `MLP` and `CNN` model classes, training and evaluation loops (with optional per-epoch checkpoints) |
+| `augment.py` | Batched random augmentation (random crop, rotation, zoom/resize, horizontal/vertical flip), used in Tasks 3–4 |
 | `task1_cnn_vs_mlp.py` | **Task 1.** Hyperparameter search, 5-fold cross-validation, test evaluation, efficiency comparison, weight visualization |
 | `task2_overfitting.py` | **Task 2.** Small vs large CNN, overfitting-onset detection, dropout vs weight decay |
-| `task3_augmentation.py` | **Task 3.** Data augmentation *(to be added)* |
-| `task4_creativity.py` | **Task 4.** Creativity task *(to be added)* |
+| `task3_augmentation.py` | **Task 3.** Visualization of each augmentation, CNN retrained with augmentation, confusion matrices, robustness to transformed test images |
+| `task4_creativity.py` | **Task 4.** Hybrid CNN + MLP network (Conv-Mixer): architecture drawing, training, ablation, comparison with the MLP and CNN, token-mixing visualization |
 | `results_task1/` | Figures, `summary.json`, `hyperparam_search.csv`, `histories.json`, trained weights |
 | `results_task2/` | Figures, `summary.json`, `histories.json` |
+| `results_task3/` | Figures, `summary.json`, training histories, trained weights |
+| `results_task4/` | Figures, `summary.json`, training histories, trained weights |
 | `report/` | Final PDF report |
 | `requirements.txt` | Python dependencies |
 
@@ -27,8 +30,14 @@ python task1_cnn_vs_mlp.py --quick    # tiny debug run (about 1 minute)
 python task1_cnn_vs_mlp.py            # full run
 python task2_overfitting.py --quick
 python task2_overfitting.py           # full run
+python task3_augmentation.py --quick
+python task3_augmentation.py          # full run (baseline = the saved Task 1 CNN)
+python task4_creativity.py --quick
+python task4_creativity.py            # full run (needs results_task1/, uses results_task3/ if present)
 ```
-CIFAR-10 is downloaded automatically into `./data/` on the first run. The results in this repository were produced on a Google Colab T4 GPU; a GPU is strongly recommended. Seeds are fixed (`set_seed(0)`), but GPU nondeterminism can cause small run-to-run differences.
+With `--quick`, Tasks 3–4 write to `results_task3_quick/` and `results_task4_quick/`, so the real results are not overwritten. Tasks 3–4 also accept `--runs <names>` (train only some models), `--plot_only` (figures from saved results) and `--ckpt_dir <dir>` (save a checkpoint every epoch and resume an interrupted run).
+
+CIFAR-10 is downloaded automatically into `./data/` on the first run. The results of Tasks 1–2 were produced on a Google Colab T4 GPU; the models of Tasks 3–4 were trained on a CPU (2 cores), which gives the same results but much longer epoch times. A GPU is strongly recommended. Seeds are fixed (`set_seed(0)`), but GPU nondeterminism can cause small run-to-run differences.
 
 ## Task 1: CNN vs MLP
 
@@ -61,9 +70,43 @@ A small CNN (156k parameters) and a large CNN (5.35M parameters) were trained fo
 
 Dropout was the more effective remedy here. Weight decay mainly shrinks the weight norm (136 → 34), while dropout acts on activations.
 
+## Task 3: Data augmentation
+
+Random crop (pad 4 + crop 32), rotation (±15°), zoom (×0.9–1.2), horizontal and vertical flip, implemented as one random affine warp per image and applied on the fly to every training batch (`augment.py`). The CNN of Task 1 was retrained with exactly the same architecture, hyperparameters and 20 epochs; the baseline is the saved Task 1 CNN.
+
+|  | No augmentation (Task 1) | Augmentation | Augmentation + vertical flip |
+|---|---|---|---|
+| Test accuracy (last epoch) | 78.9% | 82.5% | 77.3% |
+| Test accuracy (mean of last 5 epochs) | 79.4% | 81.5% | 74.1% |
+| Training accuracy (last epoch) | 97.7% | 86.0% | 80.3% |
+| Gap (train − test accuracy) | 18.8% | 3.4% | 3.0% |
+| Test loss: minimum / last epoch | 0.64 / 1.22 | 0.53 / 0.55 | 0.68 / 0.68 |
+| Accuracy on shifted test images (4, 4 px) | 56.5% | 78.0% | 73.0% |
+| Accuracy on rotated test images (15°) | 66.7% | 80.0% | 74.6% |
+| Accuracy on zoomed test images (×1.2) | 64.8% | 81.5% | 75.7% |
+| Accuracy on vertically flipped test images | 31.8% | 36.4% | 77.4% |
+
+Augmentation removes most of the overfitting (the train–test gap drops from 18.8% to 3.4% and the test loss keeps decreasing) and makes the network robust to the transformations it was trained on. A vertical flip does not occur in real CIFAR-10 images (objects are never upside down): the models trained without it fail on upside-down test images, and training with it makes the network robust to them but costs 5 points of accuracy on normal images.
+
+## Task 4: Hybrid CNN + MLP network (Conv-Mixer)
+
+A 2-block CNN stem (3×3 conv, 64 and 128 channels) turns the image into an 8×8 grid of local features; the 64 grid positions are treated as tokens and processed by 4 MLP-Mixer blocks (token-mixing MLP across positions, channel-mixing MLP across features), followed by global average pooling and a linear classifier. Ablation: the same network without the token-mixing MLPs. Architecture drawing: `results_task4/fig1_architecture.png`.
+
+|  | MLP (Task 1) | CNN (Task 1) | Conv-Mixer | Conv-Mixer without token mixing |
+|---|---|---|---|---|
+| Test accuracy (last epoch) | 57.0% | 78.9% | 77.8% | 77.3% |
+| Test accuracy (mean of last 5 epochs) | 56.9% | 79.4% | 77.4% | 76.3% |
+| Training accuracy (last epoch) | 82.0% | 97.7% | 98.5% | 96.0% |
+| Parameters | 3,676,682 | 897,418 | 672,778 | 605,450 |
+| Weights size (float32) | 14.7 MB | 3.6 MB | 2.7 MB | 2.4 MB |
+| Computation per image (forward) | 7 MFLOPs | 80 MFLOPs | 125 MFLOPs | 108 MFLOPs |
+| Training time per epoch (same CPU) | 8 s | 82 s | 144 s | 132 s |
+
+The hybrid reaches almost the accuracy of the CNN with 25% fewer parameters (21 points above the MLP), but it overfits more (98.5% training accuracy) and needs about 1.8× more computation time. Removing the token mixing costs only 0.5–1 point of final accuracy, but the network then learns much more slowly (46.7% vs 63.2% test accuracy after epoch 1; 75% reached at epoch 10 instead of 4). The first token-mixing layer learns local, convolution-like mixing, the later ones mix distant positions (`results_task4/fig4_token_mixing.png`). The script also defines `hybrid+aug` (the hybrid with the Task 3 augmentation), which was not run because of the CPU time.
+
 ## Notes and limitations
 - Each configuration was run with a single seed; differences of about 1 point are within noise.
 - Test accuracy is reported at the final epoch, without selecting an epoch on the test set.
-- No augmentation or learning-rate schedule is used in Tasks 1–2 (intentionally, so that overfitting is visible).
+- No augmentation or learning-rate schedule is used in Tasks 1–2 (intentionally, so that overfitting is visible). Tasks 3–4 keep the constant learning rate and the 20 epochs of Task 1 so that the comparisons are fair.
 
 

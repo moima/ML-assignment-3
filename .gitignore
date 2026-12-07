@@ -1,0 +1,10 @@
+data/
+venv/
+.venv/
+.idea/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+results_quick*/
+results_task*_quick/
