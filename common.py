@@ -119,7 +119,7 @@ def train_model(model, xtr, ytr, xva, yva, epochs=15, lr=1e-3, bs=128, wd=0.0,
     is not hidden by LR decay. Train metrics are computed in eval mode on a fixed
     subset of the training set (so dropout does not distort them).
     ckpt: optional file path; the state is saved after every epoch and a run that was
-    interrupted resumes from it (added for the long CPU runs of Tasks 3-4)."""
+    interrupted resumes from it (useful for long runs)."""
     dev = xtr.device
     model.to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=wd)

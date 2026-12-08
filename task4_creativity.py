@@ -10,7 +10,8 @@ Idea: use each architecture where its prior fits.
       - a channel-mixing MLP across the 128 features of each position (like a 1x1 conv).
   * LayerNorm + global average pooling + a linear classifier.
 An ablation without the token-mixing MLP (so the MLP part only mixes features per position)
-shows how much the global spatial mixing contributes.
+shows how much the global spatial mixing contributes; a run with the augmentation of Task 3
+shows how much the hybrid gains when overfitting is reduced.
 
 The models are trained with the protocol of the final run of Task 1 (all 50k training images,
 20 epochs, Adam lr 1e-3, batch 64, test set monitored only for the curves) and compared with
@@ -79,9 +80,9 @@ class ConvMixer(nn.Module):
 RUNS = {
     "hybrid": dict(token_mixing=True, aug=False),
     "hybrid_no_tokmix": dict(token_mixing=False, aug=False),   # ablation
-    "hybrid+aug": dict(token_mixing=True, aug=True),           # optional (--runs hybrid+aug)
+    "hybrid+aug": dict(token_mixing=True, aug=True),           # with the Task 3 augmentation
 }
-DEFAULT_RUNS = ["hybrid", "hybrid_no_tokmix"]   # hybrid+aug was not run (CPU time)
+DEFAULT_RUNS = ["hybrid", "hybrid_no_tokmix", "hybrid+aug"]
 NAMES = {"MLP": "MLP (Task 1)", "CNN": "CNN (Task 1)", "hybrid": "Conv-Mixer (hybrid)",
          "hybrid_no_tokmix": "Hybrid without token mixing",
          "CNN+aug": "CNN + augmentation (Task 3)", "hybrid+aug": "Conv-Mixer + augmentation"}

@@ -37,7 +37,7 @@ python task4_creativity.py            # full run (needs results_task1/, uses res
 ```
 With `--quick`, Tasks 3–4 write to `results_task3_quick/` and `results_task4_quick/`, so the real results are not overwritten. Tasks 3–4 also accept `--runs <names>` (train only some models), `--plot_only` (figures from saved results) and `--ckpt_dir <dir>` (save a checkpoint every epoch and resume an interrupted run).
 
-CIFAR-10 is downloaded automatically into `./data/` on the first run. The results of Tasks 1–2 were produced on a Google Colab T4 GPU; the models of Tasks 3–4 were trained on a CPU (2 cores), which gives the same results but much longer epoch times. A GPU is strongly recommended. Seeds are fixed (`set_seed(0)`), but GPU nondeterminism can cause small run-to-run differences.
+CIFAR-10 is downloaded automatically into `./data/` on the first run. All results were produced on a Google Colab T4 GPU. A GPU is strongly recommended: on a CPU the full runs of Tasks 3–4 take hours. Seeds are fixed (`set_seed(0)`), but GPU nondeterminism can cause small run-to-run differences.
 
 ## Task 1: CNN vs MLP
 
@@ -76,33 +76,34 @@ Random crop (pad 4 + crop 32), rotation (±15°), zoom (×0.9–1.2), horizontal
 
 |  | No augmentation (Task 1) | Augmentation | Augmentation + vertical flip |
 |---|---|---|---|
-| Test accuracy (last epoch) | 78.9% | 82.5% | 77.3% |
-| Test accuracy (mean of last 5 epochs) | 79.4% | 81.5% | 74.1% |
-| Training accuracy (last epoch) | 97.7% | 86.0% | 80.3% |
-| Gap (train − test accuracy) | 18.8% | 3.4% | 3.0% |
-| Test loss: minimum / last epoch | 0.64 / 1.22 | 0.53 / 0.55 | 0.68 / 0.68 |
-| Accuracy on shifted test images (4, 4 px) | 56.5% | 78.0% | 73.0% |
-| Accuracy on rotated test images (15°) | 66.7% | 80.0% | 74.6% |
-| Accuracy on zoomed test images (×1.2) | 64.8% | 81.5% | 75.7% |
-| Accuracy on vertically flipped test images | 31.8% | 36.4% | 77.4% |
+| Test accuracy (last epoch) | 78.9% | 80.5% | 73.2% |
+| Test accuracy (mean of last 5 epochs) | 79.4% | 81.2% | 73.9% |
+| Training accuracy (last epoch) | 97.7% | 84.7% | 76.0% |
+| Gap (train − test accuracy) | 18.8% | 4.2% | 2.8% |
+| Test loss: minimum / last epoch | 0.64 / 1.22 | 0.54 / 0.61 | 0.72 / 0.82 |
+| Accuracy on shifted test images (4, 4 px) | 56.5% | 77.5% | 70.5% |
+| Accuracy on rotated test images (15°) | 66.7% | 79.3% | 73.7% |
+| Accuracy on zoomed test images (×1.2) | 64.8% | 82.4% | 75.8% |
+| Accuracy on vertically flipped test images | 31.8% | 35.5% | 73.1% |
 
-Augmentation removes most of the overfitting (the train–test gap drops from 18.8% to 3.4% and the test loss keeps decreasing) and makes the network robust to the transformations it was trained on. A vertical flip does not occur in real CIFAR-10 images (objects are never upside down): the models trained without it fail on upside-down test images, and training with it makes the network robust to them but costs 5 points of accuracy on normal images.
+Augmentation removes most of the overfitting (the train–test gap drops from 18.8% to 4.2% and the test loss no longer rises), improves the test accuracy by about 1.6–1.8 points, and makes the network robust to the transformations it was trained on. A vertical flip does not occur in real CIFAR-10 images (objects are never upside down): the models trained without it fail on upside-down test images, and training with it makes the network robust to them but costs about 7 points of accuracy on normal images.
 
 ## Task 4: Hybrid CNN + MLP network (Conv-Mixer)
 
-A 2-block CNN stem (3×3 conv, 64 and 128 channels) turns the image into an 8×8 grid of local features; the 64 grid positions are treated as tokens and processed by 4 MLP-Mixer blocks (token-mixing MLP across positions, channel-mixing MLP across features), followed by global average pooling and a linear classifier. Ablation: the same network without the token-mixing MLPs. Architecture drawing: `results_task4/fig1_architecture.png`.
+A 2-block CNN stem (3×3 conv, 64 and 128 channels) turns the image into an 8×8 grid of local features; the 64 grid positions are treated as tokens and processed by 4 MLP-Mixer blocks (token-mixing MLP across positions, channel-mixing MLP across features), followed by global average pooling and a linear classifier. Ablation: the same network without the token-mixing MLPs. The hybrid was also trained with the augmentation of Task 3. Architecture drawing: `results_task4/fig1_architecture.png`.
 
 |  | MLP (Task 1) | CNN (Task 1) | Conv-Mixer | Conv-Mixer without token mixing |
 |---|---|---|---|---|
-| Test accuracy (last epoch) | 57.0% | 78.9% | 77.8% | 77.3% |
-| Test accuracy (mean of last 5 epochs) | 56.9% | 79.4% | 77.4% | 76.3% |
-| Training accuracy (last epoch) | 82.0% | 97.7% | 98.5% | 96.0% |
+| Test accuracy (last epoch) | 57.0% | 78.9% | 77.5% | 75.7% |
+| Test accuracy (mean of last 5 epochs) | 56.9% | 79.4% | 77.4% | 75.2% |
+| With augmentation: last epoch / mean of last 5 | – | 80.5% / 81.2% | 82.0% / 80.5% | – |
+| Training accuracy (last epoch) | 82.0% | 97.7% | 98.3% | 94.9% |
 | Parameters | 3,676,682 | 897,418 | 672,778 | 605,450 |
 | Weights size (float32) | 14.7 MB | 3.6 MB | 2.7 MB | 2.4 MB |
 | Computation per image (forward) | 7 MFLOPs | 80 MFLOPs | 125 MFLOPs | 108 MFLOPs |
-| Training time per epoch (same CPU) | 8 s | 82 s | 144 s | 132 s |
+| Training time per epoch (T4 GPU) | 0.7 s | 4.8 s | 11.7 s | 8.8 s |
 
-The hybrid reaches almost the accuracy of the CNN with 25% fewer parameters (21 points above the MLP), but it overfits more (98.5% training accuracy) and needs about 1.8× more computation time. Removing the token mixing costs only 0.5–1 point of final accuracy, but the network then learns much more slowly (46.7% vs 63.2% test accuracy after epoch 1; 75% reached at epoch 10 instead of 4). The first token-mixing layer learns local, convolution-like mixing, the later ones mix distant positions (`results_task4/fig4_token_mixing.png`). The script also defines `hybrid+aug` (the hybrid with the Task 3 augmentation), which was not run because of the CPU time.
+Without augmentation the hybrid reaches almost the accuracy of the CNN (77.5% vs 78.9%) with 25% fewer parameters (20 points above the MLP), but it overfits more (98.3% training accuracy) and is about 2.4× slower per epoch. Removing the token mixing costs about 2 points and slows learning down (52.8% vs 65.8% test accuracy after epoch 1; 75% reached at epoch 9 instead of 3). With the Task 3 augmentation the hybrid gains more than the CNN (+4.5 vs +1.6 points at the last epoch) and matches it (82.0% vs 80.5% at the last epoch, 80.5% vs 81.2% over the last five epochs). The first token-mixing layer learns local, convolution-like mixing, the later ones mix distant positions (`results_task4/fig4_token_mixing.png`).
 
 ## Notes and limitations
 - Each configuration was run with a single seed; differences of about 1 point are within noise.
