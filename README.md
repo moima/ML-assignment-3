@@ -19,7 +19,6 @@ This repository studies how network architecture affects learning, performance, 
 | `results_task2/` | Figures, `summary.json`, `histories.json` |
 | `results_task3/` | Figures, `summary.json`, training histories, trained weights |
 | `results_task4/` | Figures, `summary.json`, training histories, trained weights |
-| `report/` | Final PDF report |
 | `requirements.txt` | Python dependencies |
 
 ## Setup and running
